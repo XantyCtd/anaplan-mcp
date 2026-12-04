@@ -241,18 +241,19 @@ export function registerExplorationTools(server: McpServer, apis: ExplorationApi
     return { content: [{ type: "text", text: JSON.stringify(response, null, 2) }] };
   });
 
-  server.tool("show_lineitems", "List line items in a module. Line item IDs are needed for write_cells. Use includeAll=true for formulas, formats, summary method, and dimensions.", {
+  server.tool("show_lineitems", "List line items in a module. Line item IDs are needed for write_cells. Returns formulas, formats, summary method, and applies-to by default. Set includeAll=false for a lighter list of names and IDs only.", {
     workspaceId: z.string().describe("Anaplan workspace ID or name"),
     modelId: z.string().describe("Anaplan model ID or name"),
     moduleId: z.string().describe("Anaplan module ID or name"),
-    includeAll: z.boolean().optional().describe("Include full metadata (formula, format, version, appliesTo)"),
+    includeAll: z.boolean().optional().describe("Include full metadata (formula, format, summary, version, appliesTo). Defaults to true; set false for names and IDs only."),
     ...paginationParams,
   }, async ({ workspaceId, modelId, moduleId, includeAll, limit, search }) => {
     const wId = await resolver.resolveWorkspace(workspaceId);
     const mId = await resolver.resolveModel(wId, modelId);
     const modId = await resolver.resolveModule(wId, mId, moduleId);
-    const items = await apis.transactional.getModuleLineItems(mId, modId, includeAll ?? false);
-    if (includeAll) {
+    const fullMetadata = includeAll ?? true;
+    const items = await apis.transactional.getModuleLineItems(mId, modId, fullMetadata);
+    if (fullMetadata) {
       return withNextSteps(
         tableResult(enrichLineItems(items), [
           { header: "Name", key: "name" },
